@@ -1,0 +1,205 @@
+# Vehicle Control Module
+
+> AI 自动驾驶竞赛 —— 控制模块（Vehicle Control Module）
+
+## 项目简介
+
+Vehicle Control Module 是自动驾驶系统中的控制模块，负责接收决策模块发送的高层控制指令（`VehicleCommand`），经过安全检查和控制计算后，生成车辆底层控制参数（`VehicleControl`），最终发送至车辆执行层。
+
+当前版本主要完成了控制模块的基础架构设计、核心控制逻辑实现及测试验证，后续将与团队接口联调，并接入 CARLA 仿真环境。
+
+---
+
+# 项目结构
+
+```text
+vehicle_control/
+│
+├── src/
+│   └── control/
+│       ├── command.py      # 数据结构定义
+│       ├── config.py       # 配置参数
+│       ├── controller.py   # 控制器
+│       ├── executor.py     # 执行器
+│       ├── parser.py       # 测试用文本解析器
+│       ├── safety.py       # 安全检查模块
+│       └── interface.py    # 控制模块接口（预留）
+│
+├── tests/
+│   ├── test_controller.py
+│   ├── test_parser.py
+│   ├── test_interface.py
+│   └── test_safety.py
+│
+├── docs/
+│   ├── interface.md
+│   ├── development_log.md
+│   └── architecture.md（待完善）
+│
+├── requirements.txt
+└── README.md
+```
+
+---
+
+# 模块说明
+
+| 模块 | 功能 |
+|------|------|
+| command.py | 定义 Action、VehicleCommand、VehicleControl 等数据结构 |
+| config.py | 存放控制模块配置参数 |
+| controller.py | 根据控制命令计算车辆控制参数 |
+| safety.py | 对控制命令进行安全检查 |
+| executor.py | 执行车辆控制（当前使用 print() 模拟） |
+| parser.py | 测试用文本解析器 |
+| interface.py | 控制模块统一接口（预留） |
+
+---
+
+# 数据流程
+
+```text
+Decision Module
+        │
+        ▼
+VehicleCommand
+        │
+        ▼
+SafetyChecker
+        │
+        ▼
+VehicleController
+        │
+        ▼
+VehicleControl
+        │
+        ▼
+VehicleExecutor
+        │
+        ▼
+CARLA / Real Vehicle
+```
+
+---
+
+# 输入接口
+
+控制模块输入：
+
+```python
+VehicleCommand(
+    action=Action.LEFT,
+    target_speed=30
+)
+```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| action | Action | 控制动作 |
+| target_speed | float | 目标速度（km/h） |
+
+---
+
+# 输出接口
+
+控制模块输出：
+
+```python
+VehicleControl(
+    throttle=0.30,
+    brake=0.00,
+    steer=-0.50
+)
+```
+
+| 字段 | 范围 | 说明 |
+|------|------|------|
+| throttle | 0.0 ~ 1.0 | 油门控制量 |
+| brake | 0.0 ~ 1.0 | 制动力 |
+| steer | -1.0 ~ 1.0 | 转向控制量 |
+
+---
+
+# 快速开始
+
+## 安装依赖
+
+```bash
+pip install -r requirements.txt
+```
+
+## 运行测试
+
+```bash
+python tests/test_controller.py
+python tests/test_safety.py
+python tests/test_parser.py
+python tests/test_interface.py
+```
+
+---
+
+# 当前开发进度
+
+- [x] 控制模块框架搭建
+- [x] 数据结构设计
+- [x] 控制器实现
+- [x] 安全检查模块
+- [x] 执行模块（模拟）
+- [x] 模块测试
+- [x] 文档整理
+
+待完成：
+
+- [ ] 团队接口联调
+- [ ] 接入 CARLA
+- [ ] 控制算法优化
+- [ ] 安全策略完善
+
+---
+
+# 后续开发计划
+
+## 第一阶段：团队联调
+
+- 根据团队最终接口规范调整输入输出。
+- 完成与决策模块的数据交互测试。
+
+## 第二阶段：CARLA 环境接入
+
+- 将 VehicleExecutor 接入 CARLA。
+- 完成仿真环境测试。
+
+## 第三阶段：算法优化
+
+计划进一步优化以下内容：
+
+- PID 闭环控制
+- 动态油门控制
+- 动态转向控制
+- 速度保持（Cruise Control）
+- 自动减速策略
+- 正常停车与紧急制动控制策略
+- 完善安全检查机制
+
+---
+
+# 已知问题（Known Issues）
+
+当前版本仍存在以下待完善内容：
+
+- Parser 为测试版本，后续将根据团队接口重新设计。
+- VehicleExecutor 当前采用 print() 模拟执行。
+- 停车与紧急停车尚未采用不同控制策略。
+- 油门计算采用简单线性映射，后续可优化。
+- 安全检查功能仍需进一步扩展。
+
+---
+
+# 作者
+
+**AI Competition Team**
+
+Vehicle Control Group
+
+Version：V1.0
