@@ -2,7 +2,8 @@
 controller.py
 
 车辆控制器
-负责将 VehicleCommand 转换为车辆控制参数
+
+负责将 VehicleCommand 转换为 VehicleControl
 """
 
 from src.control.command import (
@@ -18,111 +19,189 @@ class VehicleController:
     """
     车辆控制器
 
-    功能：
-        将高层控制指令（VehicleCommand）
-        转换为车辆底层控制参数（VehicleControl）。
+    VehicleCommand:
+        决策层输入
+
+    VehicleControl:
+        执行层输出
     """
 
-    def _calculate_throttle(self, target_speed: float) -> float:
+
+    def __init__(self):
         """
-        根据目标速度计算油门大小
+        保存上一帧控制结果。
 
-        参数：
-            target_speed (float): 目标速度（km/h）
-
-        返回：
-            float：油门大小（0.0 ~ 1.0）
+        用于处理未知指令：
+        保持车辆当前控制状态。
         """
 
-        throttle = target_speed / config.MAX_SPEED
+        self.last_control = VehicleControl(
+            throttle=config.MIN_THROTTLE,
+            brake=config.NO_BRAKE,
+            steer=config.CENTER_STEER
+        )
 
-        # 限制油门范围（0.0 ~ 1.0）
+
+    def _calculate_throttle(
+        self,
+        target_speed: float
+    ) -> float:
+        """
+        线性速度映射：
+
+            throttle = target_speed / MAX_SPEED
+
+        输出：
+            0.0 ~ 1.0
+        """
+
+        throttle = (
+            target_speed /
+            config.MAX_SPEED
+        )
+
         throttle = max(
             config.MIN_THROTTLE,
-            min(config.MAX_THROTTLE, throttle)
-        )  
-        # 保留两位小数
+            min(
+                config.MAX_THROTTLE,
+                throttle
+            )
+        )
+
         return round(throttle, 2)
 
-    def process(self, command: VehicleCommand) -> VehicleControl:
-        """
-        根据 VehicleCommand 生成车辆控制参数。
 
-        参数：
-            command (VehicleCommand):
-                上层控制命令。
 
-        返回：
-            VehicleControl：
-                底层车辆控制参数。
+    def _calculate_steer(
+        self,
+        steering_angle: float
+    ) -> float:
         """
-        # 计算油门
-        throttle = self._calculate_throttle(command.target_speed)
+        转向角转换。
+
+        输入：
+            -30 ~ 30 degree
+
+        输出：
+            -1.0 ~ 1.0
+        """
+
+        steer = steering_angle / config.MAX_STEER_ANGLE
+
+        steer = max(
+            -1.0,
+            min(1.0, steer)
+        )
+
+        return round(steer, 2)
+
+
+
+    def process(
+        self,
+        command: VehicleCommand
+    ) -> VehicleControl:
+        """
+        VehicleCommand
+                ↓
+        VehicleControl
+        """
+
 
         # ==========================
-        # 前进
+        # 紧急停车最高优先级
         # ==========================
-        if command.action == Action.FORWARD:
+        if command.emergency_stop:
 
-            return VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
+            control = VehicleControl(
+                throttle=config.MIN_THROTTLE,
+                brake=config.FULL_BRAKE,
                 steer=config.CENTER_STEER
             )
 
-        # ==========================
-        # 左转
-        # ==========================
-        elif command.action == Action.LEFT:
+            self.last_control = control
 
-            return VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
-                steer=config.LEFT_STEER
+            return control
+
+
+
+        # ==========================
+        # 检查未知指令
+        # ==========================
+        if command.action not in [
+            Action.MOVE,
+            Action.STOP,
+            Action.EMERGENCY_STOP
+        ]:
+
+            print(
+                f"[Warning] Unknown action: {command.action}, "
+                "keep previous control."
             )
 
-        # ==========================
-        # 右转
-        # ==========================
-        elif command.action == Action.RIGHT:
+            return self.last_control
 
-            return VehicleControl(
+
+
+        # ==========================
+        # 正常速度和转向计算
+        # ==========================
+
+        throttle = self._calculate_throttle(
+            command.target_speed
+        )
+
+        steer = self._calculate_steer(
+            command.steering_angle
+        )
+
+
+
+        # ==========================
+        # 正常行驶
+        # ==========================
+        if command.action == Action.MOVE:
+
+            control = VehicleControl(
                 throttle=throttle,
                 brake=config.NO_BRAKE,
-                steer=config.RIGHT_STEER
+                steer=steer
             )
+
+            self.last_control = control
+
+            return control
+
+
 
         # ==========================
         # 停车
         # ==========================
         elif command.action == Action.STOP:
 
-            return VehicleControl(
+            control = VehicleControl(
                 throttle=config.MIN_THROTTLE,
                 brake=config.FULL_BRAKE,
                 steer=config.CENTER_STEER
             )
+
+            self.last_control = control
+
+            return control
+
+
 
         # ==========================
         # 紧急停车
         # ==========================
         elif command.action == Action.EMERGENCY_STOP:
 
-            return VehicleControl(
+            control = VehicleControl(
                 throttle=config.MIN_THROTTLE,
                 brake=config.FULL_BRAKE,
                 steer=config.CENTER_STEER
             )
 
-        # ==========================
-        # 未知动作
-        # ==========================
-        else:
+            self.last_control = control
 
-            print(f"[Warning] 未知动作：{command.action}")
-
-            return VehicleControl(
-                throttle=config.MIN_THROTTLE,
-                brake=config.FULL_BRAKE,
-                steer=config.CENTER_STEER
-            )
+            return control
