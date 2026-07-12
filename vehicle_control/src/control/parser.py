@@ -1,43 +1,85 @@
 """
-说明：
+parser.py
 
-当前 Parser 仅用于控制模块独立测试。
-
-团队接口确定后，
-将根据接口重新实现，
-或直接废弃。
+负责将决策模块发送的 JSON
+转换为 VehicleCommand
 """
 
-from src.control.controller import VehicleController
+from src.control.command import (
+    Action,
+    VehicleCommand
+)
 
 
 class CommandParser:
     """
-    文本指令解析器
+    JSON指令解析器
     """
 
-    def __init__(self):
-        self.controller = VehicleController()
 
-    def parse(self, text: str):
+    def parse(
+        self,
+        data: dict
+    ) -> VehicleCommand:
         """
-        根据文本返回 VehicleCommand
+        JSON
+        ↓
+        VehicleCommand
         """
 
-        text = text.strip()
 
-        if text in ["前进", "向前", "直行"]:
-            return self.controller.forward()
+        action_str = data.get(
+            "action",
+            "STOP"
+        )
 
-        elif text in ["左转", "向左"]:
-            return self.controller.left()
 
-        elif text in ["右转", "向右"]:
-            return self.controller.right()
+        try:
 
-        elif text in ["停车", "停止", "刹车"]:
-            return self.controller.stop()
+            action = Action(
+                action_str
+            )
 
-        else:
-            print(f"未知指令：{text}")
-            return self.controller.stop()
+        except ValueError:
+
+            print(
+                f"未知动作: {action_str}"
+            )
+
+            action = Action.STOP
+
+
+
+        command = VehicleCommand(
+
+            action=action,
+
+            target_speed=data.get(
+                "target_speed",
+                0.0
+            ),
+
+            current_speed=data.get(
+                "current_speed",
+                0.0
+            ),
+
+            steering_angle=data.get(
+                "steering_angle",
+                0.0
+            ),
+
+            emergency_stop=data.get(
+                "emergency_stop",
+                False
+            ),
+
+            priority=data.get(
+                "priority",
+                50
+            )
+
+        )
+
+
+        return command

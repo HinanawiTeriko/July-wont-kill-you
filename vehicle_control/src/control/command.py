@@ -28,9 +28,9 @@ class Action(Enum):
         紧急停车。
     """
 
-    MOVE = "move"
-    STOP = "stop"
-    EMERGENCY_STOP = "emergency_stop"
+    MOVE = "MOVE"
+    STOP = "STOP"
+    EMERGENCY_STOP = "EMERGENCY_STOP"
 
 
 
@@ -40,6 +40,7 @@ class VehicleCommand:
     决策模块发送给车辆控制模块的标准指令。
 
     必填字段：
+
         action:
             车辆动作类型。
 
@@ -47,6 +48,12 @@ class VehicleCommand:
             目标速度，单位 m/s。
 
     可选字段：
+
+        current_speed:
+            当前车辆速度，单位 m/s。
+            由车辆状态反馈提供，
+            用于控制算法计算油门和刹车。
+
         timestamp:
             指令时间戳。
 
@@ -66,12 +73,19 @@ class VehicleCommand:
 
     target_speed: float
 
+    # 当前车辆速度 (m/s)
+    current_speed: float = 0.0
+
+    # 时间戳
     timestamp: float = 0.0
 
+    # 转向角(degree)
     steering_angle: float = 0.0
 
+    # 紧急停车
     emergency_stop: bool = False
 
+    # 优先级
     priority: int = 50
 
 

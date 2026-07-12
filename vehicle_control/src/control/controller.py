@@ -6,6 +6,8 @@ controller.py
 负责将 VehicleCommand 转换为 VehicleControl
 """
 
+from src.control.control_algorithm import compute_control
+
 from src.control.command import (
     Action,
     VehicleCommand,
@@ -42,61 +44,6 @@ class VehicleController:
         )
 
 
-    def _calculate_throttle(
-        self,
-        target_speed: float
-    ) -> float:
-        """
-        线性速度映射：
-
-            throttle = target_speed / MAX_SPEED
-
-        输出：
-            0.0 ~ 1.0
-        """
-
-        throttle = (
-            target_speed /
-            config.MAX_SPEED
-        )
-
-        throttle = max(
-            config.MIN_THROTTLE,
-            min(
-                config.MAX_THROTTLE,
-                throttle
-            )
-        )
-
-        return round(throttle, 2)
-
-
-
-    def _calculate_steer(
-        self,
-        steering_angle: float
-    ) -> float:
-        """
-        转向角转换。
-
-        输入：
-            -30 ~ 30 degree
-
-        输出：
-            -1.0 ~ 1.0
-        """
-
-        steer = steering_angle / config.MAX_STEER_ANGLE
-
-        steer = max(
-            -1.0,
-            min(1.0, steer)
-        )
-
-        return round(steer, 2)
-
-
-
     def process(
         self,
         command: VehicleCommand
@@ -111,6 +58,7 @@ class VehicleController:
         # ==========================
         # 紧急停车最高优先级
         # ==========================
+
         if command.emergency_stop:
 
             control = VehicleControl(
@@ -126,8 +74,9 @@ class VehicleController:
 
 
         # ==========================
-        # 检查未知指令
+        # 未知动作
         # ==========================
+
         if command.action not in [
             Action.MOVE,
             Action.STOP,
@@ -144,64 +93,72 @@ class VehicleController:
 
 
         # ==========================
-        # 正常速度和转向计算
+        # 停车
         # ==========================
 
-        throttle = self._calculate_throttle(
-            command.target_speed
-        )
+        if command.action == Action.STOP:
 
-        steer = self._calculate_steer(
-            command.steering_angle
-        )
+            control = VehicleControl(
+                throttle=config.MIN_THROTTLE,
+                brake=config.FULL_BRAKE,
+                steer=config.CENTER_STEER
+            )
+
+            self.last_control = control
+
+            return control
+
+
+
+        # ==========================
+        # 紧急停车动作
+        # ==========================
+
+        if command.action == Action.EMERGENCY_STOP:
+
+            control = VehicleControl(
+                throttle=config.MIN_THROTTLE,
+                brake=config.FULL_BRAKE,
+                steer=config.CENTER_STEER
+            )
+
+            self.last_control = control
+
+            return control
 
 
 
         # ==========================
         # 正常行驶
+        # 调用控制算法
         # ==========================
-        if command.action == Action.MOVE:
 
-            control = VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
-                steer=steer
-            )
+        # 决策层统一使用 m/s
+        # 控制算法使用 km/h
 
-            self.last_control = control
+        current_speed_kmh = (
+            command.current_speed * 3.6
+        )
 
-            return control
-
-
-
-        # ==========================
-        # 停车
-        # ==========================
-        elif command.action == Action.STOP:
-
-            control = VehicleControl(
-                throttle=config.MIN_THROTTLE,
-                brake=config.FULL_BRAKE,
-                steer=config.CENTER_STEER
-            )
-
-            self.last_control = control
-
-            return control
+        target_speed_kmh = (
+            command.target_speed * 3.6
+        )
 
 
+        throttle, brake, steer = compute_control(
+            current_speed_kmh,
+            target_speed_kmh,
+            command.steering_angle
+        )
 
-        # ==========================
-        # 紧急停车
-        # ==========================
-        elif command.action == Action.EMERGENCY_STOP:
 
-            control = VehicleControl(
-                throttle=config.MIN_THROTTLE,
-                brake=config.FULL_BRAKE,
-                steer=config.CENTER_STEER
-            )
+        control = VehicleControl(
+            throttle=throttle,
+            brake=brake,
+            steer=steer
+        )
 
-            self.last_control = control
 
-            return control
+        self.last_control = control
+
+        return control
