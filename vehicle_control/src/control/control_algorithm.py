@@ -5,14 +5,16 @@
 
 
 # PID参数
-KP = 0.01
-KI = 0.0005
-KD = 0.005
+KP = 0.012
+KI = 0.0002
+KD = 0.006
 
+def reset_pid():
+    global previous_error
+    global integral
 
-previous_error = 0.0
-integral = 0.0
-
+    previous_error = 0.0
+    integral = 0.0
 
 def compute_control(
     current_speed_kmh,
