@@ -1,44 +1,143 @@
 # ============================================================
 # 文件名: control_algorithm.py
-# 负责人: [队友名字]
-# 功能: 纯控制算法，不依赖 CARLA 或任何模拟器
+# 功能: PID车辆控制算法
 # ============================================================
 
-def compute_control(current_speed_kmh, target_speed_kmh, steering_angle_deg):
+
+# PID参数
+KP = 0.01
+KI = 0.0005
+KD = 0.005
+
+
+previous_error = 0.0
+integral = 0.0
+
+
+def compute_control(
+    current_speed_kmh,
+    target_speed_kmh,
+    steering_angle_deg
+):
     """
-    计算控制量（油门、刹车、转向）
+    PID控制车辆速度。
 
-    参数:
-        current_speed_kmh (float):  当前车速，单位 km/h
-        target_speed_kmh (float):   目标车速，单位 km/h
-        steering_angle_deg (float): 目标转向角，单位 度（正=右转，负=左转）
+    输入:
+        current_speed_kmh:
+            当前速度 km/h
 
-    返回:
-        (throttle, brake, steer)
-        throttle (float): 油门，范围 0.0 ~ 1.0
-        brake    (float): 刹车，范围 0.0 ~ 1.0
-        steer    (float): 转向，范围 -1.0 ~ 1.0（负=左，正=右）
+        target_speed_kmh:
+            目标速度 km/h
+
+        steering_angle_deg:
+            转向角 degree
+
+    输出:
+        throttle, brake, steer
     """
-    # ======================================================
-    # 请在这里实现你的控制算法（PID、MPC、神经网络等）
-    # ======================================================
 
-    # ----- 以下为示例（简单比例控制，仅供测试） -----
-    # 速度误差 (km/h)
-    speed_error = target_speed_kmh - current_speed_kmh
+    global previous_error
+    global integral
 
-    # 油门/刹车逻辑
-    if speed_error > 1.0:
-        throttle = min(0.5, speed_error / 100.0)   # 比例增益 0.01
+
+    # =====================
+    # PID速度控制
+    # =====================
+
+    error = (
+        target_speed_kmh
+        -
+        current_speed_kmh
+    )
+
+
+    # 积分项
+    # 积分项
+    integral = integral * 0.9 + error
+
+    # 接近目标速度
+    if abs(error) < 1:
+        integral = 0
+        previous_error = 0
+
+    # 防止积分爆炸
+    integral = max(
+        -100,
+        min(100, integral)
+    )
+
+
+    # 微分项
+    derivative = (
+        error
+        -
+        previous_error
+    )
+
+
+    control = (
+        KP * error
+        +
+        KI * integral
+        +
+        KD * derivative
+    )
+
+
+    previous_error = error
+
+
+    # =====================
+    # 油门 / 刹车
+    # =====================
+
+    if control > 0:
+
+        throttle = min(
+            1.0,
+            control
+        )
+
         brake = 0.0
-    elif speed_error < -1.0:
-        throttle = 0.0
-        brake = min(0.5, -speed_error / 100.0)
+
     else:
-        throttle = 0.1   # 轻微油门维持速度
+
+        throttle = 0.0
+
+        brake = min(
+            1.0,
+            -control
+        )
+
+
+    # =====================
+    # 转向
+    # =====================
+
+    steer = max(
+        -1.0,
+        min(
+            1.0,
+            steering_angle_deg / 40.0
+        )
+    )
+
+        # =====================
+    # 消除浮点误差
+    # 防止出现 -0.00
+    # =====================
+
+    if abs(throttle) < 0.001:
+        throttle = 0.0
+
+    if abs(brake) < 0.001:
         brake = 0.0
 
-    # 转向映射（假设最大转向角 40° 对应 steer=1.0）
-    steer = max(-1.0, min(1.0, steering_angle_deg / 40.0))
-
-    return throttle, brake, steer
+    if abs(steer) < 0.001:
+        steer = 0.0
+    
+    return (
+        round(throttle,3),
+        round(brake,3),
+        round(steer,3)
+    )
