@@ -7,7 +7,7 @@ class ASREngine:
 
     def __init__(
         self,
-        model_path: str = "/home/catking/July-wont-kill-you/ASR_model/model",
+        model_path: str = "./model",
         device: str = "cuda:0",
         dtype: torch.dtype = torch.bfloat16,
         max_inference_batch_size: int = 32,
@@ -71,7 +71,7 @@ class ASREngine:
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     engine = ASREngine(
-        model_path="/home/catking/July-wont-kill-you/ASR_model/model",
+        model_path="/root/July-wont-kill-you/ASR_model/model",
     )
 
     text = engine.transcribe("testdata.wav", language="Chinese")
