@@ -96,6 +96,7 @@
 | “减速到40” | decelerate | `{"target_speed": 40, "unit": "km/h"}` |
 | “向左变道” | lane_change | `{"direction": "left"}` |
 | “前方危险快刹车” | emergency | `{"action": "brake", "reason": "danger"}` |
+📌 支持的 action_type 枚举：turn、accelerate、decelerate、lane_change、emergency、follow_lane、stop、start。超出以上枚举值，解析模块应返回错误码 1005。
 
 ### 错误返回示例
 
@@ -177,7 +178,7 @@
   }
 }
 ```
-
+📌 端到端延时定义：从 API-001 收到指令的 timestamp 开始，到 API-002 返回决策结果为止的总耗时。各模块返回的 *_latency_ms 为各自内部处理耗时，供分解分析使用。
 ### 错误码速查表
 
 | 错误码 | 含义 | 测试方法 |
