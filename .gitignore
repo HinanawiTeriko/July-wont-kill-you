@@ -4,3 +4,6 @@ ASR_model/__pycache__/
 ASR_model/*.wav
 ASR_model/model
 ASR_model/model
+ASR_model/lora_output/
+ASR_model/data/
+*.pyc
