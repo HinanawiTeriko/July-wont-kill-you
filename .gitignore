@@ -7,3 +7,10 @@ ASR_model/model
 ASR_model/lora_output/
 ASR_model/data/
 *.pyc
+
+# 训练中间文件（推理不需要）
+**/optimizer.pt
+**/scheduler.pt
+**/rng_state.pth
+**/trainer_state.json
+**/training_args.bin
