@@ -2,8 +2,11 @@
 controller.py
 
 车辆控制器
-负责将 VehicleCommand 转换为车辆控制参数
+
+负责将 VehicleCommand 转换为 VehicleControl
 """
+
+from src.control.control_algorithm import compute_control
 
 from src.control.command import (
     Action,
@@ -18,111 +21,144 @@ class VehicleController:
     """
     车辆控制器
 
-    功能：
-        将高层控制指令（VehicleCommand）
-        转换为车辆底层控制参数（VehicleControl）。
+    VehicleCommand:
+        决策层输入
+
+    VehicleControl:
+        执行层输出
     """
 
-    def _calculate_throttle(self, target_speed: float) -> float:
+
+    def __init__(self):
         """
-        根据目标速度计算油门大小
+        保存上一帧控制结果。
 
-        参数：
-            target_speed (float): 目标速度（km/h）
-
-        返回：
-            float：油门大小（0.0 ~ 1.0）
+        用于处理未知指令：
+        保持车辆当前控制状态。
         """
 
-        throttle = target_speed / config.MAX_SPEED
+        self.last_control = VehicleControl(
+            throttle=config.MIN_THROTTLE,
+            brake=config.NO_BRAKE,
+            steer=config.CENTER_STEER
+        )
 
-        # 限制油门范围（0.0 ~ 1.0）
-        throttle = max(
-            config.MIN_THROTTLE,
-            min(config.MAX_THROTTLE, throttle)
-        )  
-        # 保留两位小数
-        return round(throttle, 2)
 
-    def process(self, command: VehicleCommand) -> VehicleControl:
+    def process(
+        self,
+        command: VehicleCommand
+    ) -> VehicleControl:
         """
-        根据 VehicleCommand 生成车辆控制参数。
-
-        参数：
-            command (VehicleCommand):
-                上层控制命令。
-
-        返回：
-            VehicleControl：
-                底层车辆控制参数。
+        VehicleCommand
+                ↓
+        VehicleControl
         """
-        # 计算油门
-        throttle = self._calculate_throttle(command.target_speed)
+
 
         # ==========================
-        # 前进
+        # 紧急停车最高优先级
         # ==========================
-        if command.action == Action.FORWARD:
 
-            return VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
-                steer=config.CENTER_STEER
-            )
+        if command.emergency_stop:
 
-        # ==========================
-        # 左转
-        # ==========================
-        elif command.action == Action.LEFT:
-
-            return VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
-                steer=config.LEFT_STEER
-            )
-
-        # ==========================
-        # 右转
-        # ==========================
-        elif command.action == Action.RIGHT:
-
-            return VehicleControl(
-                throttle=throttle,
-                brake=config.NO_BRAKE,
-                steer=config.RIGHT_STEER
-            )
-
-        # ==========================
-        # 停车
-        # ==========================
-        elif command.action == Action.STOP:
-
-            return VehicleControl(
+            control = VehicleControl(
                 throttle=config.MIN_THROTTLE,
                 brake=config.FULL_BRAKE,
                 steer=config.CENTER_STEER
             )
 
-        # ==========================
-        # 紧急停车
-        # ==========================
-        elif command.action == Action.EMERGENCY_STOP:
+            self.last_control = control
 
-            return VehicleControl(
-                throttle=config.MIN_THROTTLE,
-                brake=config.FULL_BRAKE,
-                steer=config.CENTER_STEER
-            )
+            return control
+
+
 
         # ==========================
         # 未知动作
         # ==========================
-        else:
 
-            print(f"[Warning] 未知动作：{command.action}")
+        if command.action not in [
+            Action.MOVE,
+            Action.STOP,
+            Action.EMERGENCY_STOP
+        ]:
 
-            return VehicleControl(
+            print(
+                f"[Warning] Unknown action: {command.action}, "
+                "keep previous control."
+            )
+
+            return self.last_control
+
+
+
+        # ==========================
+        # 停车
+        # ==========================
+
+        if command.action == Action.STOP:
+
+            control = VehicleControl(
                 throttle=config.MIN_THROTTLE,
                 brake=config.FULL_BRAKE,
                 steer=config.CENTER_STEER
             )
+
+            self.last_control = control
+
+            return control
+
+
+
+        # ==========================
+        # 紧急停车动作
+        # ==========================
+
+        if command.action == Action.EMERGENCY_STOP:
+
+            control = VehicleControl(
+                throttle=config.MIN_THROTTLE,
+                brake=config.FULL_BRAKE,
+                steer=config.CENTER_STEER
+            )
+
+            self.last_control = control
+
+            return control
+
+
+
+        # ==========================
+        # 正常行驶
+        # 调用控制算法
+        # ==========================
+
+        # 决策层统一使用 m/s
+        # 控制算法使用 km/h
+
+        current_speed_kmh = (
+            command.current_speed * 3.6
+        )
+
+        target_speed_kmh = (
+            command.target_speed * 3.6
+        )
+
+
+        throttle, brake, steer = compute_control(
+            current_speed_kmh,
+            target_speed_kmh,
+            command.steering_angle
+        )
+
+
+        control = VehicleControl(
+            throttle=throttle,
+            brake=brake,
+            steer=steer
+        )
+
+
+        self.last_control = control
+
+        return control

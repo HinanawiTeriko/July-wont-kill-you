@@ -1,18 +1,13 @@
 """
-executor.py
-
-车辆执行器。
-
-功能：
-    接收 VehicleControl，
-    将控制参数发送给车辆。
+车辆执行器（Mock）。
 
 当前版本：
-    使用 print() 模拟发送。
+用于测试控制模块输出，
+通过 print() 模拟执行 VehicleControl。
 
-后续：
-    接入 CARLA 后，
-    调用 vehicle.apply_control()。
+说明：
+本模块仅用于控制模块独立测试，
+实际车辆控制将由执行层或 CARLA 接口模块负责。
 """
 
 from src.control.command import VehicleControl

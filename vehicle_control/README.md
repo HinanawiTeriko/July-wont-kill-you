@@ -1,10 +1,18 @@
 # Vehicle Control Module
 
-> AI 自动驾驶竞赛 —— 控制模块（Vehicle Control Module）
+> AI 自动驾驶竞赛 —— Vehicle Control Module
 
-负责将决策模块输出的高层控制命令转换为车辆底层控制参数，并完成车辆控制执行。当前版本支持控制逻辑验证，后续将接入 CARLA 仿真环境。
+车辆控制模块负责将决策模块输出的高层控制指令转换为车辆底层控制参数，并输出标准化控制结果。
 
-车辆控制模块（Vehicle Control Module）是自动驾驶系统中的核心组成部分，负责将决策模块生成的高层控制指令转换为车辆底层控制参数，并发送给执行层（CARLA 或真实车辆）。
+当前版本重点实现：
+
+- 控制模块数据结构
+- 安全检查
+- PID 速度控制算法
+- 控制器流程
+- 控制模块测试
+
+本模块独立于 CARLA，可单独进行算法开发与测试。
 
 ---
 
@@ -13,21 +21,24 @@
 ```text
 vehicle_control/
 │
+├── docs/
+│   ├── architecture.md
+│   ├── development_log.md
+│   └── PID优化说明.md
+│
 ├── src/
 │   └── control/
-│       ├── command.py      # 数据结构定义
-│       ├── config.py       # 配置参数
-│       ├── controller.py   # 控制器
-│       ├── executor.py     # 执行器
-│       ├── parser.py       # 测试用文本解析器
-│       ├── safety.py       # 安全检查
-│       └── interface.py    # 控制模块接口（预留）
+│       ├── command.py
+│       ├── config.py
+│       ├── control_algorithm.py
+│       ├── controller.py
+│       ├── executor.py
+│       ├── parser.py
+│       └── safety.py
 │
 ├── tests/
-│   ├── test_controller.py
-│   ├── test_parser.py
-│   ├── test_interface.py
-│   └── test_safety.py
+│   ├── test_control.py
+│   └── test_pipeline.py
 │
 ├── requirements.txt
 └── README.md
@@ -39,7 +50,7 @@ vehicle_control/
 
 ## command.py
 
-定义控制模块使用的数据结构。
+定义控制模块的数据结构。
 
 包括：
 
@@ -51,15 +62,30 @@ vehicle_control/
 
 ## config.py
 
-存放控制模块所有配置参数。
+控制模块配置文件。
 
-例如：
+包括：
 
-- 最大速度
-- 默认速度
-- 转向角
+- PID 参数
 - 油门范围
-- 刹车参数
+- 刹车范围
+- 转向范围
+- 默认控制参数
+
+---
+
+## control_algorithm.py
+
+车辆控制算法。
+
+当前实现：
+
+- PID 速度控制
+- 转向控制
+- PID 状态重置
+- 油门/刹车计算
+
+该模块不依赖 CARLA，可独立测试。
 
 ---
 
@@ -67,21 +93,26 @@ vehicle_control/
 
 车辆控制器。
 
-负责将 VehicleCommand 转换为 VehicleControl。
+负责完成：
 
-主要功能：
+```
+VehicleCommand
+        ↓
+VehicleControl
+```
 
-- 根据目标速度计算油门
-- 根据动作计算方向盘
-- 输出车辆控制参数
+主要流程：
+
+1. 紧急停车判断
+2. 安全检查
+3. 调用 PID 控制算法
+4. 输出 VehicleControl
 
 ---
 
 ## safety.py
 
 安全检查模块。
-
-负责检查控制命令是否合法。
 
 当前支持：
 
@@ -90,35 +121,31 @@ vehicle_control/
 
 后续可扩展：
 
-- 转向限制
+- 转向角限制
 - 加速度限制
-- 紧急制动
-
----
-
-## executor.py
-
-车辆执行器。
-
-当前版本：
-
-使用 print() 模拟车辆控制。
-
-后续版本：
-
-接入 CARLA 后，将调用：
-
-Vehicle.apply_control()
+- 更多安全策略
 
 ---
 
 ## parser.py
 
-文本解析器。
+测试用解析器。
 
-当前版本仅用于测试。
+用于将测试 JSON 转换为 VehicleCommand。
 
-正式项目中，将根据团队接口修改，或直接由决策模块生成 VehicleCommand。
+正式联调时，可根据团队接口进行修改或替换。
+
+---
+
+## executor.py
+
+控制结果输出模块。
+
+当前版本：
+
+使用 `print()` 输出 VehicleControl，便于本地调试。
+
+预留后续与执行层对接。
 
 ---
 
@@ -137,25 +164,28 @@ SafetyChecker
 VehicleController
         │
         ▼
+PID Control Algorithm
+        │
+        ▼
 VehicleControl
         │
         ▼
-VehicleExecutor
-        │
-        ▼
-CARLA
+Executor (Debug Output)
 ```
 
 ---
 
 # 输入接口
 
-控制模块接收：
+控制模块输入：
 
 ```python
 VehicleCommand(
-    action=Action.LEFT,
-    target_speed=30
+    action=Action.MOVE,
+    target_speed=10.0,
+    steering_angle=15.0,
+    emergency_stop=False,
+    priority=50
 )
 ```
 
@@ -164,7 +194,11 @@ VehicleCommand(
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | action | Action | 控制动作 |
-| target_speed | float | 目标速度（km/h） |
+| target_speed | float | 目标速度（m/s） |
+| current_speed | float | 当前速度（m/s） |
+| steering_angle | float | 转向角（°） |
+| emergency_stop | bool | 是否紧急停车 |
+| priority | int | 指令优先级 |
 
 ---
 
@@ -174,9 +208,9 @@ VehicleCommand(
 
 ```python
 VehicleControl(
-    throttle=0.3,
+    throttle=0.35,
     brake=0.0,
-    steer=-0.5
+    steer=0.5
 )
 ```
 
@@ -192,64 +226,44 @@ VehicleControl(
 
 # 测试
 
-运行控制器测试：
+运行 PID 算法测试：
 
 ```bash
-python tests/test_controller.py
+python -m tests.test_control
 ```
 
-运行安全检查测试：
+运行完整控制流程测试：
 
 ```bash
-python tests/test_safety.py
-```
-
-运行解析器测试：
-
-```bash
-python tests/test_parser.py
-```
-
-运行接口测试：
-
-```bash
-python tests/test_interface.py
+python -m tests.test_pipeline
 ```
 
 ---
 
 # 当前开发进度
 
-- [x] 数据结构设计
-- [x] 控制器实现
-- [x] 安全检查
-- [x] 执行器（模拟）
+- [x] VehicleCommand 数据结构
+- [x] VehicleControl 数据结构
+- [x] VehicleController
+- [x] PID 控制算法
+- [x] SafetyChecker
+- [x] Parser（测试）
+- [x] Executor（调试）
 - [x] 控制模块测试
-- [x] 项目结构整理
-- [ ] 团队接口联调
-- [ ] CARLA 接入
-- [ ] PID 控制优化
+- [x] PID 参数优化
 
 ---
 
-# 后续计划
+# 后续优化方向
 
-1. 与决策模块完成接口联调
-2. 接入 CARLA 仿真环境
-3. 优化车辆控制算法
-4. 增加更多安全检查策略
-5. 可以优化的方向：
-PID 控制
+- 优化 PID 参数
+- 增加动态油门控制
+- 增加动态刹车控制
+- 提高速度保持稳定性
+- 优化转向控制
+- 增加更多安全约束
+- 根据团队接口完成联调
 
-动态油门
-
-动态转向
-
-速度保持
-
-巡航
-
-自动减速
 ---
 
 # 作者
